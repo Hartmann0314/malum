@@ -20,9 +20,9 @@ VM やツールのインストールなしに、ブラウザだけで動きま�
 |---|---|---|
 | 1 | イメージ取得 | lsblk, dmesg, blockdev, dd, dc3dd |
 | 2 | 証拠保全 | sha256sum |
-| 3 | ファイル解析 | fsstat, fls, icat, file, xxd(The Sleuth Kit 風) |
-| 4 | 削除ファイル | fls -d, istat, icat |
-| 5 | カービング | sigfind, dd, foremost |
+| 3 | ファイル解析 | APFS(NXSB / APSB、ファイルシステムツリー)、fsstat, fls -r, istat, icat, file, xxd |
+| 4 | 削除ファイル | コピーオンライトで残った古いツリーノード(xid)、fls -d, istat, icat |
+| 5 | カービング | sigfind -b 4096, dd, foremost |
 | 6 | 統合ログ | `log show` 形式の unifiedlog.txt、grep、date(UTC / JST 変換) |
 | 7 | ブラウザ履歴 | Safari の History.db、sqlite3(JOIN、Mac 絶対時刻の変換) |
 | 8 | メモリ解析 | Volatility 3(banners.Banners, mac.pslist / pstree / psaux / netstat / lsof) |
@@ -45,6 +45,7 @@ VM やツールのインストールなしに、ブラウザだけで動きま�
 
 | Windows 版 | macOS 版 |
 |---|---|
+| FAT 風(E5 で削除) | APFS 風(コピーオンライト、古いノードから復元) |
 | イベントログ(events.csv) | 統合ログ(unifiedlog.txt) |
 | Chrome History(WebKit 時刻) | Safari History.db(Mac 絶対時刻、2 表の JOIN) |
 | cmdscan / consoles | zsh_history、Terminal の画面出力(メモリ) |
@@ -74,6 +75,7 @@ python3 build.py
 主なデータは `src/src.html` 内の配列にまとまっています。
 
 - 設問: `QS` / 手順: `STEPS` / 演習の説明: `MS`
+- ディスクイメージ: `FT`(ファイルとディレクトリ)、`buildImage` / `parseAPFS`
 - 統合ログ: `EV` / ブラウザ履歴: `HIST` / アプリ利用記録: `KC` / zsh 履歴: `ZSH`
 - ミニ SQLite: `DBS`(History.db、knowledgeC.db、QuarantineEventsV2 の表定義)
 - メモリの内容: `PROCS`, `NET`, `LFILES`, `BASH`, `CPV`
@@ -83,7 +85,7 @@ python3 build.py
 
 ## 注意
 
-- 教材用に簡略化したファイルシステム(APFS ではなく FAT 風)やログ形式を使っています。コマンドは主なオプションのみ対応の擬似実装です。
+- ディスクイメージは APFS 風の簡略版です(ブロック 4096 バイト。オブジェクトマップを省いて APSB にツリーの位置を直接書き、ツリーのレコードを 128 バイト固定長にしています。パーティション表も省略)。実際の Mac の内蔵 SSD は T2 / Apple シリコンで暗号化されていますが、シナリオでは FileVault 無効の Intel Mac としています。ログ形式も教材用に簡略化しています。コマンドは主なオプションのみ対応の擬似実装です。
 - `memory.raw` は本物のメモリイメージではなく、Volatility 3 の mac プラグインの出力を模した教材用データです。実際の Mac、特に Apple シリコン搭載機では物理メモリの取得は困難で、取得ツール memgrab は架空のものです。
 - マルウェア検体は Mach-O のヘッダと文字列を埋め込んだだけの実行できないダミーです。
 - 登場する人物・組織・ドメインは架空です。ドメインは `.example`、IP アドレスは文書用の範囲(192.0.2.0/24、198.51.100.0/24、203.0.113.0/24)のみを使っています。

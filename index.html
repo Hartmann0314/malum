@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>デジタルフォレンジック演習ラボ macOS 版</title>
-<meta name="claude:search" content="ブラウザだけで動く macOS 向けデジタルフォレンジックのハンズオン教材。架空の情報持ち出し事件を題材に、業務用 Mac(macOS 15)の証拠を擬似ターミナルで解析する。lsblk、dd、dc3dd によるディスクイメージ取得から始め、sha256sum、fls、icat、xxd、sigfind、grep、date、sqlite3 などのコマンドで、ハッシュ検証、シグネチャ判定、削除ファイル復元、カービング、統合ログ(Unified Log)のタイムライン解析、Safari の History.db の Mac 絶対時刻変換と JOIN、zsh_history と knowledgeC.db による操作の再構成、Volatility 3 の mac プラグインによるメモリ解析、拡張属性(xattr)を含むステガノグラフィまで体験する。分岐シナリオでは、なりすましメールの添付 .app、Gatekeeper の回避、LaunchAgent による永続化、Endpoint Security ログ、QuarantineEventsV2、Zeek ログから C2 通信と LOTL 活動を突き止める。紺地のターミナルと手順チェックリストが並ぶ解析ツール風の画面。CTF風の演習、DFIRトレーニング。">
+<meta name="claude:search" content="ブラウザだけで動く macOS 向けデジタルフォレンジックのハンズオン教材。架空の情報持ち出し事件を題材に、業務用 Mac(macOS 15)の証拠を擬似ターミナルで解析する。lsblk、dd、dc3dd によるディスクイメージ取得から始め、sha256sum、fls、icat、xxd、sigfind、grep、date、sqlite3 などのコマンドで、ハッシュ検証、シグネチャ判定、削除ファイル復元、カービング、APFS(コンテナ、ボリューム、ファイルシステムツリー、コピーオンライトで残る古いノード)の解析、統合ログ(Unified Log)のタイムライン解析、Safari の History.db の Mac 絶対時刻変換と JOIN、zsh_history と knowledgeC.db による操作の再構成、Volatility 3 の mac プラグインによるメモリ解析、拡張属性(xattr)を含むステガノグラフィまで体験する。分岐シナリオでは、なりすましメールの添付 .app、Gatekeeper の回避、LaunchAgent による永続化、Endpoint Security ログ、QuarantineEventsV2、Zeek ログから C2 通信と LOTL 活動を突き止める。紺地のターミナルと手順チェックリストが並ぶ解析ツール風の画面。CTF風の演習、DFIRトレーニング。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@800&family=Red+Hat+Text:wght@400;600&family=Red+Hat+Mono:wght@400;600&family=Noto+Sans+JP:wght@400;700&display=swap">
 <style>
@@ -142,7 +142,7 @@ footer{padding-bottom:40px;color:var(--mute);font-size:13px}
 </header>
 <nav class="band" aria-label="演習"><div class="wrap" id="nav"></div></nav>
 <main class="band"><div class="wrap" id="view"><p>読み込み中…</p></div></main>
-<footer class="band"><div class="wrap">教材用に簡略化したファイルシステム(APFS ではなく FAT風の32バイトディレクトリエントリ)とログ形式を使用しています。統合ログは log show の出力をまねたテキスト、History.db・knowledgeC.db・QuarantineEventsV2 は主要な表だけを持つ教材用のミニデータベースです。コマンドは The Sleuth Kit、GNU coreutils、macOS の xattr・plutil、emldump.py などの書式をまねた擬似実装で、主なオプションのみ対応しています。分岐シナリオの検体は文字列を埋め込んだだけの実行できないダミーデータで、Endpoint Security(eslogger 風)・Zeek のログも教材用に作成したものです。memory.raw は本物のメモリイメージではなく、Volatility 3 の mac プラグインの出力を模した教材用データで、取得ツール memgrab は架空のものです(実際の Mac、特に Apple シリコン搭載機では物理メモリの取得は困難です)。ステガノグラフィの演習の画像は「MITRE」の文字を描いただけの代替画像で、実際のロゴではありません。</div></footer>
+<footer class="band"><div class="wrap">教材用に簡略化したファイルシステム(APFS 風。オブジェクトマップを省き、ツリーのレコードを固定長にしたもの)とログ形式を使用しています。統合ログは log show の出力をまねたテキスト、History.db・knowledgeC.db・QuarantineEventsV2 は主要な表だけを持つ教材用のミニデータベースです。コマンドは The Sleuth Kit、GNU coreutils、macOS の xattr・plutil、emldump.py などの書式をまねた擬似実装で、主なオプションのみ対応しています。分岐シナリオの検体は文字列を埋め込んだだけの実行できないダミーデータで、Endpoint Security(eslogger 風)・Zeek のログも教材用に作成したものです。memory.raw は本物のメモリイメージではなく、Volatility 3 の mac プラグインの出力を模した教材用データで、取得ツール memgrab は架空のものです(実際の Mac、特に Apple シリコン搭載機では物理メモリの取得は困難です)。ステガノグラフィの演習の画像は「MITRE」の文字を描いただけの代替画像で、実際のロゴではありません。</div></footer>
 
 <script>
 {
@@ -205,7 +205,7 @@ const sniff=u=>SIGS.find(s=>s.b.every((v,i)=>u[s.at+i]===v));
 const isText=u=>{const n=Math.min(u.length,512);if(!n)return false;let bad=0;for(let i=0;i<n;i++){const c=u[i];if(c===0)return false;if(c<9||(c>13&&c<32))bad++}return bad/n<.05};
 
 /* ========= 証拠データ ========= */
-const SS=512;
+const SS=512; // セクタ(dd や 16進表示の単位)
 const memo=`11/21(土) 定例会議 Room 3B 10:00\n- 進捗報告資料(AURORA 試作2号機)\n- 来期予算案のたたき台\n- 情シス:Mac 更新アンケート回答\n`;
 const todo=`・経費精算(11月分)\n・有給申請 12/1\n・試作評価レポート 12/5締切\n・USBメモリ持込申請?→不要と言われた\n`;
 const transfer=`持ち出し手順メモ\n1. Finder で smb://fs01/projects に接続(/Volumes/projects にマウントされる)\n2. ターミナルで AURORA フォルダごと USB へコピー(cp -Rv)\n   USB: Kingston DataTraveler  S/N 60A44C413E2B(/Volumes/KINGSTON)\n3. 念のため aurora_spec.pdf を ~/Documents に HOLIDAY.JPG という名前で保存\n4. dropvault にアップロードして共有リンクを先方へ送る\n5. 終わったらこのメモは rm で消す(ゴミ箱に残さない)\n`;
@@ -226,42 +226,72 @@ function mkSample(){const r=rng(1204),u=new Uint8Array(6144);for(let i=0x400;i<u
   'whoami; id; sw_vers; dscl . -read /Groups/admin GroupMembership; ifconfig en0','_NSGetExecutablePath','_system','_popen','_posix_spawn','_CFURLCreateWithString','_CFHTTPMessageCreateRequest','_CFReadStreamCreateForHTTPRequest']){u[o-1]=0;w(o,t+'\0');o+=t.length+1+(r()*24|0)}
  return u}
 const SAMPLE=mkSample();
-const FILES=[
- {n:'MEMO',e:'TXT',d:enc.encode(memo),c:J(2026,11,17,10,2,11),m:J(2026,11,19,17,40,3),a:J(2026,11,20,9,5,40)},
- {n:'TODO',e:'TXT',d:enc.encode(todo),c:J(2026,11,10,9,12,0),m:J(2026,11,20,12,31,9),a:J(2026,11,20,12,31,9)},
- {n:'TRANSFER',e:'TXT',del:1,d:enc.encode(transfer),c:J(2026,11,20,22,3,15),m:J(2026,11,20,22,4,2),a:J(2026,11,20,22,14,51)},
- {n:'HOLIDAY',e:'JPG',d:Uint8Array.from(pdf,c=>c.charCodeAt(0)&255),c:J(2026,11,20,22,9,40),m:J(2026,11,2,9,30,0),a:J(2026,11,20,22,9,40)},
- {n:'SYNCAGTD',e:'',late:1,d:SAMPLE,c:J(2026,11,19,10,39,22),m:J(2026,11,19,10,39,22),a:J(2026,11,20,22,1,15)},
-];
+const LA_XML=`<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>Label</key><string>${LA_LABEL}</string><key>ProgramArguments</key><array><string>${AGENT}</string></array><key>RunAtLoad</key><true/><key>KeepAlive</key><true/></dict></plist>`;
+/* --- 教材用 APFS 風コンテナ(ブロック 4096 バイト)---
+   ブロック0 コンテナスーパーブロック(NXSB) / 1 ボリュームスーパーブロック(APSB) / 2 ファイルシステムツリー(B ツリーのリーフ)
+   実際の APFS はオブジェクトマップ(omap)で仮想 oid を物理ブロックに変換し、レコードも可変長のキーと値ですが、
+   ここでは APSB にツリーの物理ブロック番号を直接書き、レコードを 128 バイト固定長に簡略化しています。 */
+const BS=4096,XID=0x1C4A,XID_OLD=0x1C3E,SETUP=J(2026,4,6,10,20,0),J19=(h,m,s)=>J(2026,11,19,h,m,s);
+const FT=[ // inode, 親, 名前, 種類(d=ディレクトリ), データ, 作成, 更新, アクセス, モード, 削除
+ [2,1,'root','d',null,SETUP,J(2026,4,6,10,25,0),J(2026,11,20,22,1,5)],
+ [18,2,'Users','d',null,SETUP,SETUP,J(2026,11,20,22,1,5)],
+ [19,18,'sato','d',null,SETUP+300,J(2026,11,20,9,1,20),J(2026,11,20,22,1,6)],
+ [20,19,'Documents','d',null,SETUP+300,J(2026,11,20,22,15,2),J(2026,11,20,22,15,2)],
+ [21,19,'Library','d',null,SETUP+300,J19(10,39,23),J(2026,11,20,22,1,6)],
+ [22,21,'LaunchAgents','d',null,J19(10,39,23),J19(10,39,23),J(2026,11,20,22,1,6)],
+ [23,21,'Application Support','d',null,SETUP+310,J19(10,39,21),J(2026,11,20,22,1,6)],
+ [102,20,'TODO.TXT','f',enc.encode(todo),J(2026,11,10,9,12,0),J(2026,11,20,12,31,9),J(2026,11,20,12,31,9)],
+ [115,20,'MEMO.TXT','f',enc.encode(memo),J(2026,11,17,10,2,11),J(2026,11,19,17,40,3),J(2026,11,20,9,5,40)],
+ [131,23,'.syncagent','d',null,J19(10,39,21),J19(10,39,22),J(2026,11,20,22,1,15)],
+ [132,131,'syncagentd','x',SAMPLE,J19(10,39,22),J19(10,39,22),J(2026,11,20,22,1,15)],
+ [133,22,LA_LABEL+'.plist','f',enc.encode(LA_XML),J19(10,39,23),J19(10,39,23),J(2026,11,20,22,1,14)],
+ [140,20,'TRANSFER.TXT','f',enc.encode(transfer),J(2026,11,20,22,3,15),J(2026,11,20,22,4,2),J(2026,11,20,22,14,51),1],
+ [141,20,'HOLIDAY.JPG','f',Uint8Array.from(pdf,c=>c.charCodeAt(0)&255),J(2026,11,20,22,9,40),J(2026,11,2,9,30,0),J(2026,11,20,22,9,40)],
+].map(([id,p,n,k,d,c,m,a,del])=>({id,p,n,dir:k==='d',mode:k==='d'?0o40755:k==='x'?0o100755:0o100644,d,c,m,a,del:!!del}));
+const nsOf=(t,id)=>BigInt(t)*1000000000n+BigInt((t%9973)*100271+id*7919)%1000000000n;
+function fl64(u,o){const dv=new DataView(u.buffer,u.byteOffset+o,BS),M=0xFFFFFFFFn;let s1=0n,s2=0n;for(let i=8;i<BS;i+=4){s1=(s1+BigInt(dv.getUint32(i,true)))%M;s2=(s2+s1)%M}const c1=M-((s1+s2)%M),c2=M-((s1+c1)%M);return (c2<<32n)|c1}
 function buildImage(){
- let sec=3;const lay=[];
- for(const f of FILES)if(!f.late){lay.push({...f,s:sec});sec+=Math.ceil(f.d.length/SS)}
- const junkS=sec;sec+=2;const jpgS=sec;sec+=Math.ceil(JPG.length/SS);
- for(const f of FILES)if(f.late){lay.push({...f,s:sec});sec+=Math.ceil(f.d.length/SS)}
- sec+=3;
- const img=new Uint8Array(sec*SS),dv=new DataView(img.buffer);
- img.set(enc.encode('FDLAB1\0\0'),0);img.set(enc.encode('SATO-MBP-USR'),8);
- dv.setUint16(24,SS,true);dv.setUint32(26,sec,true);dv.setUint16(30,1,true);dv.setUint16(32,2,true);dv.setUint16(34,3,true);
- img.set(enc.encode('Forensics Lab training volume - not a real filesystem.'),64);
- img[510]=0x55;img[511]=0xAA;
- lay.forEach((f,i)=>{const o=SS+i*32;img.set(enc.encode(f.n.padEnd(8,' ')+f.e.padEnd(3,' ')),o);if(f.del)img[o]=0xE5;
-  img[o+11]=0x20;dv.setUint16(o+12,f.s,true);dv.setUint32(o+14,f.d.length,true);
-  dv.setUint32(o+18,f.c,true);dv.setUint32(o+22,f.m,true);dv.setUint32(o+26,f.a,true);img.set(f.d,f.s*SS)});
- img.set(enc.encode('...rd meeting minutes 2026-10-02  attendees: sato, tanaka, kimura  action items: ship proto #2 to lab B ...'),junkS*SS+37);
- img.set(JPG,jpgS*SS);
- return img}
-const IMG=buildImage();
-const COPY_B=IMG.slice();{const t=enc.encode('Room 3B');for(let o=3*SS;o<4*SS;o++){if(t.every((v,k)=>IMG[o+k]===v)){COPY_B[o+5]=0x38;break}}}
-function parseDir(img){
- const dv=new DataView(img.buffer,img.byteOffset,img.byteLength);const out=[];
- for(let i=0;i<32;i++){const o=SS+i*32;if(o+32>img.length||img[o]===0)break;
-  const raw=img.slice(o,o+32),del=img[o]===0xE5;
-  const nm=String.fromCharCode(...img.slice(o+(del?1:0),o+8)).trim(),ex=String.fromCharCode(...img.slice(o+8,o+11)).trim(),full=nm+(ex?'.'+ex:'');
-  out.push({i,o,raw,del,name:(del?'?':'')+full,tsk:(del?'_':'')+full,ext:ex.toLowerCase(),s:dv.getUint16(o+12,true),size:dv.getUint32(o+14,true),c:dv.getUint32(o+18,true),m:dv.getUint32(o+22,true),a:dv.getUint32(o+26,true)})}
- return out}
-const DIR=parseDir(IMG);
-const owner=off=>{const s=Math.floor(off/SS);if(s===0)return 'ブートセクタ';if(s<3)return 'ディレクトリ領域';
- const e=DIR.find(e=>off>=e.s*SS&&off<e.s*SS+Math.ceil(e.size/SS)*SS);return e?(e.del?`削除済み ${e.name}`:e.name):'未割り当て領域'};
+ let b=4;const lay={};for(const f of FT)if(f.d){lay[f.id]=b;b+=Math.ceil(f.d.length/BS)}
+ const junkB=b++,jpgB=b;b+=Math.ceil(JPG.length/BS);const oldB=b++;b+=3;
+ const img=new Uint8Array(b*BS),dv=new DataView(img.buffer),u64=(o,v)=>dv.setBigUint64(o,BigInt(v),true),u32=(o,v)=>dv.setUint32(o,v,true),u16=(o,v)=>dv.setUint16(o,v,true);
+ const hdr=(blk,oid,xid,type,sub)=>{const o=blk*BS;u64(o+8,oid);u64(o+16,xid);u32(o+24,type);u32(o+28,sub)};
+ const uuid=(o,s)=>img.set(Uint8Array.from(s.replace(/-/g,'').match(/../g),h=>parseInt(h,16)),o);
+ // コンテナスーパーブロック
+ hdr(0,1,XID,0x80000001,0);img.set(enc.encode('NXSB'),0x20);u32(0x24,BS);u64(0x28,b);uuid(0x48,'6A1E0C52-93B4-4F0D-8E27-1B5C9D4A7F30');u64(0x60,0x2000);u64(0x68,XID+1);u32(0xB4,100);u64(0xB8,1);
+ // ボリュームスーパーブロック
+ const V=BS;hdr(1,0x402,XID,0x0000000D,0);img.set(enc.encode('APSB'),V+0x20);u64(V+0x88,2);uuid(V+0xF0,'C3B1F2A4-5E6D-4C7B-9A80-2D1E3F4A5B6C');
+ u64(V+0x100,nsOf(J(2026,11,20,22,15,2),0));u64(V+0x108,1);img.set(enc.encode('newfs_apfs (2332.140.3)'),V+0x110);u64(V+0x130,nsOf(SETUP,0));img.set(enc.encode('Macintosh HD - Data'),V+0x2C0);u16(V+0x3C4,0x40);
+ // ツリーノード(現在と、削除前の古い版)
+ const node=(blk,xid,list)=>{const o=blk*BS;hdr(blk,0x1F38,xid,0x00000003,0x0E);u16(o+0x20,3);u16(o+0x22,0);u32(o+0x24,list.length);
+  list.forEach((f,i)=>{const r=o+0x40+i*128;u64(r,f.id);u64(r+8,f.p);u16(r+16,f.mode);const nb=enc.encode(f.n);u16(r+18,nb.length);u16(r+20,501);u16(r+22,20);
+   u64(r+24,nsOf(f.c,f.id));u64(r+32,nsOf(f.m,f.id));u64(r+40,nsOf(Math.max(f.m,f.c),f.id+1));u64(r+48,nsOf(f.a,f.id));
+   if(f.d){u64(r+56,f.d.length);u64(r+64,lay[f.id]);u64(r+72,Math.ceil(f.d.length/BS))}img.set(nb,r+80)})};
+ node(2,XID,FT.filter(f=>!f.del));node(oldB,XID_OLD,FT.filter(f=>f.id!==141));
+ for(const f of FT)if(f.d)img.set(f.d,lay[f.id]*BS);
+ img.set(enc.encode('...rd meeting minutes 2026-10-02  attendees: sato, tanaka, kimura  action items: ship proto #2 to lab B ...'),junkB*BS+37);
+ img.set(JPG,jpgB*BS);
+ for(const k of [0,1,2,oldB])u64(k*BS,fl64(img,k*BS)); // オブジェクトのチェックサム(Fletcher-64)
+ return {img,jpgB,oldB,junkB}}
+const {img:IMG,jpgB:JPG_B,oldB:OLD_B}=buildImage(),JPG_N=Math.ceil(JPG.length/BS);
+const COPY_B=IMG.slice();{const t=enc.encode('Room 3B');for(let o=0;o<IMG.length;o++){if(t.every((v,k)=>IMG[o+k]===v)){COPY_B[o+5]=0x38;break}}}
+const isAPFS=d=>d.length>=BS&&String.fromCharCode(...d.slice(32,36))==='NXSB';
+function parseAPFS(img){const dv=new DataView(img.buffer,img.byteOffset,img.byteLength),g64=o=>Number(dv.getBigUint64(o,true)),bs=dv.getUint32(0x24,true),nb=g64(0x28),vb=g64(0xB8),V=vb*bs;
+ const vol={name:dec.decode(img.slice(V+0x2C0,V+0x2E0)).replace(/\0.*$/s,''),by:dec.decode(img.slice(V+0x110,V+0x130)).replace(/\0.*$/s,''),role:dv.getUint16(V+0x3C4,true),flags:g64(V+0x108),
+  created:dv.getBigUint64(V+0x130,true),changed:dv.getBigUint64(V+0x100,true),tree:g64(V+0x88),vb,uuid:[...img.slice(V+0xF0,V+0x100)].map(h2).join('').replace(/^(.{8})(.{4})(.{4})(.{4})/,'$1-$2-$3-$4-'),xid:g64(V+16)};
+ const recs=blk=>{const o=blk*bs,n=dv.getUint32(o+0x24,true),xid=g64(o+16),L=[];for(let i=0;i<n&&i<30;i++){const r=o+0x40+i*128;const nl=dv.getUint16(r+18,true);
+   L.push({o:r,raw:img.slice(r,r+128),id:g64(r),p:g64(r+8),mode:dv.getUint16(r+16,true),uid:dv.getUint16(r+20,true),gid:dv.getUint16(r+22,true),ns:[24,32,40,48].map(k=>dv.getBigUint64(r+k,true)),size:g64(r+56),s:g64(r+64),nb:g64(r+72),name:dec.decode(img.slice(r+80,r+80+nl)),node:blk,xid})}return L};
+ const cur=recs(vol.tree),ids=new Set(cur.map(r=>r.id)),old=[];
+ for(let k=0;k<nb;k++){const o=k*bs;if(k===vol.tree||o+bs>img.length)continue;if(dv.getUint32(o+24,true)===3&&dv.getUint32(o+28,true)===0x0E)for(const r of recs(k))if(!ids.has(r.id)&&!old.some(x=>x.id===r.id))old.push({...r,del:true})}
+ const all=[...cur,...old],byId=Object.fromEntries(all.map(r=>[r.id,r]));
+ const path=r=>{const P=[];let x=r,g=0;while(x&&x.id!==2&&g++<20){P.unshift(x.name);x=byId[x.p]}return P.join('/')};
+ for(const r of all){r.dir=(r.mode&0xF000)===0x4000;r.path=path(r);r.c=Number(r.ns[0]/1000000000n);r.m=Number(r.ns[1]/1000000000n);r.a=Number(r.ns[3]/1000000000n);r.ext=(/^[^.].*\.([^.]+)$/.exec(r.name)||[])[1]?.toLowerCase()||''}
+ const used=new Set([0,1,vol.tree]);for(const r of cur)for(let i=0;i<r.nb;i++)used.add(r.s+i);
+ return {bs,nb,vol,cur,old,all,byId,used}}
+const FS=parseAPFS(IMG);
+const DIR=FS.all.filter(r=>!r.dir).sort((x,y)=>x.id-y.id).map((r,i)=>({...r,i,name:r.path}));
+const owner=off=>{const b=Math.floor(off/BS);if(b===0)return 'ブロック0 コンテナスーパーブロック(NXSB)';if(b===1)return 'ブロック1 ボリュームスーパーブロック(APSB)';if(b===FS.vol.tree)return `ブロック${b} ファイルシステムツリー(現在、xid 0x${XID.toString(16)})`;
+ if(b===OLD_B)return `ブロック${b} 未割り当て:古いツリーノード(xid 0x${XID_OLD.toString(16)})`;
+ const e=DIR.find(e=>e.nb&&b>=e.s&&b<e.s+e.nb);return `ブロック${b} `+(e?(e.del?`未割り当て:削除済み ${e.path}`:e.path):'未割り当て領域')};
 
 /* --- 統合ログ(Unified Log)--- */
 const LW='[com.apple.loginwindow.logging:Standard]',DA='[com.apple.DiskArbitration.diskarbitrationd:default]',CFN='(CFNetwork) [com.apple.CFNetwork:Default]';
@@ -409,7 +439,6 @@ ${b64e(ZIPB).match(/.{1,76}/g).join('\n')}
 --${BOUND}--
 `;
 // LaunchAgent(永続化の設定ファイル)。ドロッパーの printf がこの1行をそのまま書き込んだ
-const LA_XML=`<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>Label</key><string>${LA_LABEL}</string><key>ProgramArguments</key><array><string>${AGENT}</string></array><key>RunAtLoad</key><true/><key>KeepAlive</key><true/></dict></plist>`;
 const SH=`D="$HOME/Library/Application Support/.syncagent";P="$HOME/Library/LaunchAgents/${LA_LABEL}.plist";mkdir -p "$D";cp "$1" "$D/syncagentd";xattr -d com.apple.quarantine "$D/syncagentd";printf '${LA_XML.replace(AGENT,'%s/syncagentd')}' "$D" > "$P";launchctl bootstrap gui/$(id -u) "$P"`;
 const SHB64=b64e(enc.encode(SH));
 const JB=(h,mi,sc)=>J(2026,11,19,h,mi,sc);
@@ -730,16 +759,16 @@ const STEG_CMD={
 };
 
 const MS=[
- {k:'acquire',c:'a',t:'イメージ取得',T:'証拠ディスクのイメージ取得',why:'原本ディスクを直接調べると、マウントやファイルを開くだけで日時やジャーナルが書き換わり、証拠能力を失うおそれがあります。原本は書き込み防止装置(ライトブロッカー)経由で接続し、セクタ単位で丸ごと複製した物理イメージを作り、原本と複製のハッシュ値が一致することを確かめます。<br>Mac の内蔵 SSD は T2 チップや Apple シリコンによって常に暗号化され、多くは基板に直付けで取り外せません。そのため Intel Mac ならターゲットディスクモード、Apple シリコンなら共有ディスクモードで別の PC につなぎ、FileVault のパスワードや回復キーでロックを解除して取得するか、起動中の Mac から必要なファイルだけを集める論理取得を行うのが一般的です。この演習では、ターゲットディスクモードでつないだ SATO-MBP(Intel Mac)のユーザーボリュームを、ライトブロッカー経由の /dev/sdb として扱います。なお、この Mac のメモリは電源を切る前に初動担当が取得済みです(memory.raw、ミッション8で解析)。',
+ {k:'acquire',c:'a',t:'イメージ取得',T:'証拠ディスクのイメージ取得',why:'原本ディスクを直接調べると、マウントやファイルを開くだけで日時やジャーナルが書き換わり、証拠能力を失うおそれがあります。原本は書き込み防止装置(ライトブロッカー)経由で接続し、セクタ単位で丸ごと複製した物理イメージを作り、原本と複製のハッシュ値が一致することを確かめます。<br>Mac の内蔵 SSD は T2 チップや Apple シリコンによって常に暗号化され、多くは基板に直付けで取り外せません。そのため Intel Mac ならターゲットディスクモード、Apple シリコンなら共有ディスクモードで別の PC につなぎ、FileVault のパスワードや回復キーでロックを解除して取得するか、起動中の Mac から必要なファイルだけを集める論理取得を行うのが一般的です。この演習では、ターゲットディスクモードでつないだ SATO-MBP(Intel Mac)の内蔵ディスクを、ライトブロッカー経由の /dev/sdb として扱います。この Mac は社内規定に反して FileVault が無効になっていたため、APFS のコンテナをそのまま読めます(教材用にパーティション表を省き、ディスク全体を1つの APFS コンテナとしています)。なお、この Mac のメモリは電源を切る前に初動担当が取得済みです(memory.raw、ミッション8で解析)。',
   ex:'<b>デバイスの取り違えが最大の事故です。</b><code>lsblk</code> や <code>dmesg</code> でサイズ・型番・接続ログを確認し、解析用PC自身のディスク(ここでは /dev/sda)や保存先(/dev/sdc)と区別します。<code>dd</code> の <code>if</code>(入力)と <code>of</code>(出力)を逆にすると原本を上書きしてしまいます(このラボではライトブロッカーが拒否します)。<code>conv=noerror,sync</code> は読めないセクタがあっても止まらずゼロで埋める指定ですが、<code>sync</code> は最後のブロックを bs の大きさまで埋めるため、bs をディスクサイズの約数にしないとイメージが大きくなりハッシュが一致しません(試しに <code>bs=4M</code> で取得してみてください)。Mac で取得する場合は <code>diskutil list</code> で識別子を確かめ、<code>/dev/disk2</code> より速い raw デバイス <code>/dev/rdisk2</code> から読みます。実務では読み込みと同時にハッシュを計算する <code>dc3dd</code> / <code>dcfldd</code>、E01 形式で保存する <code>ewfacquire</code> や商用の取得ツールがよく使われます。取得日時・取得者・手順・ハッシュ値は証拠保全記録(Chain of Custody)に残します。'},
  {k:'hash',c:'a',t:'証拠保全',T:'作業用コピーのハッシュ検証',why:'解析は取得したイメージの作業用コピーに対して行い、取得時と解析時でハッシュ値が一致することを示して証拠の同一性を担保します。1ビットでも変わればハッシュ値はまったく別物になります。',
   ex:'記録値と全体が一致するかを確認します。実務では SHA-256 が標準で、MD5 / SHA-1 は衝突攻撃が知られているため併記にとどめます。macOS なら <code>shasum -a 256 evidence.img</code>、Windows なら <code>certutil -hashfile evidence.img SHA256</code> で同じ計算ができます。'},
  {k:'files',c:'a',t:'ファイル解析',T:'ファイルシステム解析とシグネチャ判定',why:'拡張子はファイル名の一部にすぎず、自由に変えられます。中身の種類はファイル先頭の「シグネチャ(マジックナンバー)」で判定します。あわせて MAC タイム(更新・アクセス・作成)を確認します。',
-  ex:'JPEG は <code>FF D8 FF</code>、PNG は <code>89 50 4E 47</code>、PDF は <code>25 50 44 46</code>(%PDF)、ZIP や .docx は <code>50 4B 03 04</code>(PK)で始まります。Mac の実行ファイル(Mach-O)は、64 ビットなら <code>CF FA ED FE</code>、Intel と Apple シリコンの両方を含むユニバーサルバイナリなら <code>CA FE BA BE</code> で始まり、拡張子がないのが普通です。<code>file</code> コマンドはこの判定を自動で行います。作成日時が更新日時より新しいファイルは、別の場所からコピーされた可能性を示します。一覧に見慣れない実行ファイルがあれば、<code>icat</code> で取り出して <code>strings</code> で中身も確かめましょう。<br><span class="small">※ 実際の Mac のボリュームは APFS です。このラボでは仕組みを学びやすいよう、FAT 風に簡略化したファイルシステムを使っています。</span>'},
- {k:'deleted',c:'a',t:'削除ファイル',T:'削除ファイルの復元',why:'多くのファイルシステムでは、削除してもデータ本体は消されず「空き」の印が付くだけです。FAT ではディレクトリエントリ先頭の1バイトが E5 に置き換わり、開始位置とサイズは残ります。上書きされる前なら復元できます。',
-  ex:'<code>fls</code> の出力で <code>*</code> が付いたものが削除済みエントリです。元の名前の1文字目は失われる(<code>_RANSFER.TXT</code>)ため、ログなど他の証拠と突き合わせて特定します。Mac では Finder で削除するとまず <code>~/.Trash</code>(ゴミ箱)に移るので、そこも確認します。このメモはターミナルの <code>rm</code> で直接消されていました。APFS は書き込みのたびに別の場所へ書くコピーオンライトで、SSD では TRIM によって空き領域が早く消去されるため、実機の Mac では FAT より復元が難しいことが多いです。スナップショット(Time Machine のローカルスナップショットなど)に古い版が残っていることもあります。'},
- {k:'carving',c:'a',t:'カービング',T:'ファイルカービング',why:'ディレクトリエントリまで上書きされると、名前も位置も分かりません。そこでディスク全体からシグネチャ(ヘッダとフッタ)を探し、その間を切り出してファイルを復元します(PhotoRec、scalpel、foremost の原理)。',
-  ex:'<code>sigfind</code> はブロック(セクタ)先頭にあるシグネチャを探し、ブロック番号を表示します。ブロック番号 × 512 がバイトオフセットです。<code>dd</code> の <code>skip</code> は bs 単位で読み飛ばす数、<code>count</code> は読む数です。JPEG は 12,859 バイトなので 26 セクタ分あれば足ります(後ろに余分なバイトが付いても多くのビューアは表示できます)。'},
+  ex:'JPEG は <code>FF D8 FF</code>、PNG は <code>89 50 4E 47</code>、PDF は <code>25 50 44 46</code>(%PDF)、ZIP や .docx は <code>50 4B 03 04</code>(PK)で始まります。Mac の実行ファイル(Mach-O)は、64 ビットなら <code>CF FA ED FE</code>、Intel と Apple シリコンの両方を含むユニバーサルバイナリなら <code>CA FE BA BE</code> で始まり、拡張子がないのが普通です。<code>file</code> コマンドはこの判定を自動で行います。作成日時が更新日時より新しいファイルは、別の場所からコピーされた可能性を示します。一覧に見慣れない実行ファイルがあれば、<code>icat</code> で取り出して <code>strings</code> で中身も確かめましょう。<br><b>APFS の読み方</b>:先頭ブロック(0)はコンテナスーパーブロックで、オフセット 0x20 に <code>NXSB</code>、ボリュームスーパーブロックには <code>APSB</code> の印があります(<code>xxd -s 0x20 -l 4 evidence_A.img</code>)。ファイルの名前・inode 番号・時刻・データの位置は、ファイルシステムツリーという B ツリーのレコードに入っています。<code>fls -r</code> でルート(inode 2)からディレクトリをたどり、表示された inode 番号を <code>istat</code> / <code>icat</code> に渡します。APFS の時刻は 1970 年からのナノ秒で、作成日時(Created)も記録されます。<br><span class="small">※ 実際の APFS は、オブジェクトマップ(omap)を介してツリーを探し、レコードも可変長のキーと値です。このラボでは仕組みが見えるよう、ツリーの位置を直接書き、レコードを固定長にした簡略版を使っています。The Sleuth Kit は 4.7 以降で APFS に対応しています(<code>pstat</code> でコンテナ、<code>fls -B</code> で APSB を指定するなど、実際の書式は少し異なります)。</span>'},
+ {k:'deleted',c:'a',t:'削除ファイル',T:'削除ファイルの復元(APFS のコピーオンライト)',why:'APFS はデータもメタデータも上書きせず、変更のたびに新しいブロックへ書き、新しいトランザクション番号(xid)を付けます(コピーオンライト)。ファイルを消すと、そのレコードを除いた新しいツリーノードが書かれ、古いノードとデータのブロックは「空き」になるだけです。上書きや TRIM で消される前なら、古いノードから名前・時刻・データの位置が分かり、復元できます。',
+  ex:'<code>fls -d</code> は、未割り当て領域に残った古いツリーノード(現在より小さい xid)から、現在のツリーにないレコードを探して <code>*</code> 付きで表示します。FAT と違って名前は完全に残ります(FAT では先頭1文字が E5 に置き換わります)。<code>istat</code> の <code>Not Allocated</code> は、現在のツリーにないことを示します。<br>実機の Mac では、SSD の TRIM によって空きブロックがすぐ消去されることが多く、復元は FAT よりずっと難しくなります。古いチェックポイントやスナップショット(Time Machine のローカルスナップショット、<code>tmutil listlocalsnapshots /</code>)に古い版が残っていないかも確認します。Finder で削除すると、まず <code>~/.Trash</code>(ゴミ箱)に移るので、そこも調べます。このメモはターミナルの <code>rm</code> で直接消されていました(zsh_history でも確認できます)。<br><span class="small">※ 実際の The Sleuth Kit の fls は APFS の削除済みファイルをほとんど表示できません。この演習の <code>fls -d</code> は、古いノードを探す専用ツールの動きを模したものです。</span>'},
+ {k:'carving',c:'a',t:'カービング',T:'ファイルカービング',why:'ツリーのレコードが古いノードも含めて上書きされると、名前も位置も分かりません。そこでディスク全体からシグネチャ(ヘッダとフッタ)を探し、その間を切り出してファイルを復元します(PhotoRec、scalpel、foremost の原理)。',
+  ex:`APFS はデータをブロック(ここでは 4096 バイト)単位で置くので、ファイルの先頭は必ずブロックの先頭にあります。<code>sigfind -b 4096</code> はブロック先頭にあるシグネチャを探してブロック番号を表示し、ブロック番号 × 4096 がバイトオフセットです(<code>-b 512</code> ならセクタ番号で表示され、8 倍の値になります)。<code>dd</code> の <code>skip</code> は bs 単位で読み飛ばす数、<code>count</code> は読む数です。JPEG は ${JPG.length.toLocaleString()} バイトなので ${JPG_N} ブロック分あれば足ります(後ろに余分なバイトが付いても多くのビューアは表示できます)。`},
  {k:'timeline',c:'a',t:'統合ログ',T:'統合ログ(Unified Log)のタイムライン解析',why:'個々の痕跡を時系列に並べると、行為の流れが見えてきます。macOS のログは「統合ログ(Unified Log)」として /private/var/db/diagnostics などに独自のバイナリ形式(tracev3)で保存され、<code>log show</code> や <code>log collect</code> で取り出します。ここでは <code>log show</code> の結果を時刻 UTC でテキストに書き出したもの(unifiedlog.txt)を調べます。報告書ではタイムゾーンの明記が必須です。',
   ex:'見るべきプロセス:<code>loginwindow</code>(ログイン、ログアウト、画面ロック)、<code>kernel</code> の IOUSBHostFamily(USB 機器の接続と取り外し。シリアル番号も残る)、<code>diskarbitrationd</code>(ボリュームのマウント)、<code>NetAuthSysAgent</code>(SMB 共有への接続)、<code>screensharingd</code>(画面共有の認証)。削除メモにあったシリアル番号で <code>grep</code> すると裏付けが取れます。実機では <code>log show --predicate \'process == "kernel"\' --start "2026-11-20 22:00:00"</code> のように条件を付けて絞り込みます。統合ログは容量に応じて古いものから消え、Info や Debug レベルのメッセージはほとんど保存されないため、早めの取得(<code>sudo log collect</code>)が大切です。ログには持ち出し以外のプロセスの記録も含まれています。見慣れないプロセス名があれば、それが何か調べてみましょう。'},
  {k:'browser',c:'a',t:'ブラウザ履歴',T:'Safari の閲覧履歴の解析',why:'Safari の履歴は SQLite データベース <code>~/Library/Safari/History.db</code> に保存されます。URL は history_items 表、訪問の時刻とページのタイトルは history_visits 表に分かれていて、history_visits.history_item が history_items.id を指しています。時刻は「2001-01-01 00:00:00 UTC からの秒数」(Mac 絶対時刻、Cocoa 時刻とも呼ばれる)で、小数部があります。',
@@ -768,7 +797,7 @@ const visQ=()=>visMS().flatMap(m=>QS[m.k]||[]);
 const QS={
  mail:[{id:'bq1',q:'このメールの実際の送信元(Return-Path)のドメインは?',a:['C0RP-BILLING.EXAMPLE'],ok:'正解。From は社内の billing@corp.example を名乗っていますが、Return-Path と Reply-To は類似ドメイン c0rp-billing.example(o ではなく数字の 0)でした。'},
        {id:'bq2',q:'外部から最初にメールを渡したサーバーの IP アドレスは?',a:['198.51.100.23'],ok:'正解。一番下の Received ヘッダーが外部との境界です。SPF は fail、DKIM 署名はなく、DMARC も fail でした。'}],
- attach:[{id:'bq3',q:'.app の中の実行ファイル(Contents/MacOS/Seikyusho)の SHA-256 の先頭8文字は?',a:[],ok:'正解。ディスクイメージ内の SYNCAGTD(~/Library/Application Support/.syncagent/syncagentd)とも一致しました。このハッシュ値は IOC として、他端末のスイープや脅威情報との照合に使います。'},
+ attach:[{id:'bq3',q:'.app の中の実行ファイル(Contents/MacOS/Seikyusho)の SHA-256 の先頭8文字は?',a:[],ok:'正解。ディスクイメージ内の syncagentd(inode 132、~/Library/Application Support/.syncagent/syncagentd)とも一致しました。このハッシュ値は IOC として、他端末のスイープや脅威情報との照合に使います。'},
          {id:'bq4',q:'検体の文字列から見つかった通信先のドメインは?',a:['UPDATE-CDN-SYNC.EXAMPLE'],ok:'正解。gate.php への POST、独自の User-Agent「SyncAgent/2.1」、interval=60、LaunchAgent の名前 com.apple.syncagent といった手がかりも見つかります。'}],
  exec:[{id:'bq5',q:'2026-11-19 に検体が最初に実行された時刻は日本時間で何時何分?(HH:MM)',a:['10:39'],ok:'正解。ES の時刻は UTC(11/19 01:39:12)なので、+9時間で 10:39。メール受信(10:31)の8分後です。親プロセスは launchd ですが、responsible が Finder なので利用者のダブルクリックで開かれました。直前の 01:39:03 には gatekeeper_user_override(利用者がシステム設定で「このまま開く」を押した記録)があります。持ち出しの前日です。'},
        {id:'bq6',q:'永続化のために登録された LaunchAgent のラベル(Label)は?',a:['COM.APPLE.SYNCAGENT','COM.APPLE.SYNCAGENT.PLIST'],ok:'正解。Apple の部品に見せかけた名前で ~/Library/LaunchAgents に plist を置き、RunAtLoad と KeepAlive で、ログインのたびに syncagentd が起動して動き続けるようにしていました。'}],
@@ -815,7 +844,7 @@ const STEPS={
   {id:'bx2',l:'ZIP の中身を確認して展開する',ex:'unzip attach.zip',t:()=>userFile(MACHO)},
   {id:'bx6',l:'Info.plist でアプリ(バンドル)の情報を確認する',ex:'plutil -p Seikyusho_202611.pdf.app/Contents/Info.plist',t:e=>e.some(x=>/CFBundleExecutable/.test(outS(x))&&/LSUIElement/.test(outS(x)))},
   {id:'bx3',l:'形式とハッシュ値を確認する(IOC として記録)',ex:'sha256sum Seikyusho_202611.pdf.app/Contents/MacOS/Seikyusho',t:e=>used(e,'sha256sum',x=>!!SAMPLE_H&&outS(x).includes(SAMPLE_H))},
-  {id:'bx5',l:'ディスクイメージ内の SYNCAGTD と同じファイルか確かめる',ex:'icat evidence_A.img 5 | sha256sum',t:e=>used(e,'icat',x=>x.args.includes('5'))&&used(e,'sha256sum',x=>!!SAMPLE_H&&outS(x).includes(SAMPLE_H))},
+  {id:'bx5',l:'ディスクイメージ内の syncagentd(inode 132)と同じファイルか確かめる',ex:'icat evidence_A.img 132 | sha256sum',t:e=>used(e,'icat',x=>x.args.includes('132'))&&used(e,'sha256sum',x=>!!SAMPLE_H&&outS(x).includes(SAMPLE_H))},
   {id:'bx4',l:'文字列を抽出して通信先などの手がかりを探す',ex:'strings -n 8 Seikyusho_202611.pdf.app/Contents/MacOS/Seikyusho | grep -i http',t:e=>used(e,'strings',x=>!x.args.some(a=>/memory\.raw/.test(a)))&&/update-cdn-sync\.example/.test(outS(e[e.length-1]))}],
  exec:[
   {id:'be1',l:'プロセスの実行(exec)を抽出し、親子関係をたどる',ex:'grep \'"exec"\' es_events.jsonl',t:e=>used(e,'grep',x=>/"event":"exec"/.test(outS(x))&&/MacOS\/Seikyusho/.test(outS(x)))},
@@ -862,18 +891,18 @@ const STEPS={
   {id:'h2',l:'コピーA の SHA-256 を計算する',ex:'sha256sum evidence_A.img',t:e=>used(e,'sha256sum',x=>x.args.some(a=>ix(a)==='evidence_A.img'))},
   {id:'h3',l:'コピーB の SHA-256 を計算して記録と比べる',ex:'sha256sum evidence_B.img',t:e=>used(e,'sha256sum',x=>x.args.some(a=>ix(a)==='evidence_B.img'))}],
  files:[
-  {id:'f1',l:'ボリュームの構造(セクタサイズ、データ領域)を確認する',ex:'fsstat evidence_A.img',t:e=>used(e,'fsstat',x=>!x.err)},
-  {id:'f2',l:'ファイル一覧とエントリ番号を表示する',ex:'fls evidence_A.img',t:e=>used(e,'fls',x=>!x.err)},
-  {id:'f3',l:'HOLIDAY.JPG のデータを取り出してファイルに保存する',ex:'icat evidence_A.img 4 > holiday.bin',t:()=>userFile(d=>starts(d,'%PDF-1.4'))},
+  {id:'f1',l:'コンテナとボリュームの構造(ブロックサイズ、ボリューム名、ツリーの位置)を確認する',ex:'fsstat evidence_A.img',t:e=>used(e,'fsstat',x=>!x.err)},
+  {id:'f2',l:'ディレクトリをたどってファイル一覧と inode 番号を表示する',ex:'fls -r evidence_A.img',t:e=>used(e,'fls',x=>!x.err)},
+  {id:'f3',l:'HOLIDAY.JPG のデータを取り出してファイルに保存する',ex:'icat evidence_A.img 141 > holiday.bin',t:()=>userFile(d=>starts(d,'%PDF-1.4'))},
   {id:'f4',l:'file コマンドで本当の形式を判定する',ex:'file holiday.bin',t:e=>used(e,'file',x=>/PDF document/.test(outS(x)))},
   {id:'f5',l:'先頭バイト(シグネチャ)を16進で確認する',ex:'xxd -l 32 holiday.bin',t:e=>used(e,'xxd',x=>/2550 4446/.test(outS(x)))}],
  deleted:[
-  {id:'d1',l:'削除済みのエントリだけを一覧する',ex:'fls -d evidence_A.img',t:e=>used(e,'fls',x=>x.args.includes('-d')&&/\* \d+:/.test(outS(x)))},
-  {id:'d2',l:'削除済みエントリのメタデータ(サイズ・時刻・セクタ)を確認する',ex:'istat evidence_A.img 3',t:e=>used(e,'istat',x=>/Not Allocated/.test(outS(x)))},
-  {id:'d3',l:'削除済みエントリのデータを取り出して中身を読む',ex:'icat evidence_A.img 3',t:e=>used(e,'icat',x=>/60A44C/.test(outS(x)))}],
+  {id:'d1',l:'削除済みのファイル(古いツリーノードに残るレコード)を一覧する',ex:'fls -d evidence_A.img',t:e=>used(e,'fls',x=>x.args.includes('-d')&&/\* \d+:/.test(outS(x)))},
+  {id:'d2',l:'削除済みファイルのメタデータ(サイズ・時刻・ブロック)を確認する',ex:'istat evidence_A.img 140',t:e=>used(e,'istat',x=>/Not Allocated/.test(outS(x)))},
+  {id:'d3',l:'削除済みファイルのデータを取り出して中身を読む',ex:'icat evidence_A.img 140',t:e=>used(e,'icat',x=>/60A44C/.test(outS(x)))}],
  carving:[
-  {id:'c1',l:'ディスク全体から JPEG のシグネチャ FFD8FF を探す',ex:'sigfind -b 512 FFD8FF evidence_A.img',t:e=>used(e,'sigfind',x=>/Block: 10/.test(outS(x)))||used(e,'grep',x=>/^5120:/m.test(outS(x)))},
-  {id:'c2',l:'見つけた位置から JPEG を切り出す(dd または foremost)',ex:'dd if=evidence_A.img of=carved.jpg bs=512 skip=10 count=26',t:()=>userFile(d=>d[0]===0xFF&&d[1]===0xD8&&d[2]===0xFF)},
+  {id:'c1',l:'ディスク全体から JPEG のシグネチャ FFD8FF を探す',ex:'sigfind -b 4096 FFD8FF evidence_A.img',t:e=>used(e,'sigfind',x=>new RegExp(`Block: (${JPG_B}|${JPG_B*8}) `).test(outS(x)))||used(e,'grep',x=>new RegExp(`^${JPG_B*BS}:`,'m').test(outS(x)))},
+  {id:'c2',l:'見つけた位置から JPEG を切り出す(dd または foremost)',ex:`dd if=evidence_A.img of=carved.jpg bs=4096 skip=${JPG_B} count=${JPG_N}`,t:()=>userFile(d=>d[0]===0xFF&&d[1]===0xD8&&d[2]===0xFF)},
   {id:'c3',l:'切り出した画像を開いて確認する',ex:'open carved.jpg',t:e=>used(e,'open',x=>!!x.html)}],
  timeline:[
   {id:'t1',l:'ログの列と時刻の書式を確認する',ex:'head -n 5 unifiedlog.txt',t:e=>used(e,'head',x=>/Timestamp/.test(outS(x))&&/\+0000/.test(outS(x)))},
@@ -926,7 +955,7 @@ const tzOff=env=>/tokyo|japan|jst/i.test(env.TZ||'')?9:0;
 const tzName=env=>tzOff(env)?'JST':'UTC';
 const README=`ラボの証拠ファイル(/case)
   coc.txt          証拠保全記録(Chain of Custody)
-  evidence_A.img   ディスクイメージ(作業用コピーA)
+  evidence_A.img   ディスクイメージ(作業用コピーA。APFS)
   evidence_B.img   ディスクイメージ(作業用コピーB)
   unifiedlog.txt   統合ログ(log show の出力をテキスト化したもの。時刻は UTC)
   History.db       Safari の閲覧履歴データベース(SQLite。~/Library/Safari/History.db)
@@ -947,7 +976,7 @@ async function initVFS(){
  put('coc.txt',`証拠保全記録 (Chain of Custody)
 ------------------------------------------------
 証拠番号   : EV-001
-対象       : SATO-MBP(MacBook Pro、Intel、macOS 15)ユーザーボリューム
+対象       : SATO-MBP(MacBook Pro、Intel、macOS 15)内蔵ディスク(APFS コンテナ、ボリューム「Macintosh HD - Data」、FileVault 無効)
 取得日時   : 2026-11-23 10:14 JST
 取得者     : CSIRT 解析担当(ミッション1で実施)
 取得方法   : ターゲットディスクモードで接続し、FileVault を回復キーで解除。
@@ -984,7 +1013,7 @@ const sz=s=>{const m=String(s).match(/^(\d+)([kKmM]?)$/);return m?+m[1]*({k:1024
 function inputOf(nm,files,stdin){if(!files.length||files[0]==='-'){if(stdin)return {d:stdin};return {e:`${nm}: 入力がありません(ファイル名を指定してください)`}}
  const f=getF(files[0]);if(!f)return {e:`${nm}: ${files[0]}: そのようなファイルやディレクトリはありません`};return {d:f.d}}
 function describe(d){if(!d.length)return 'empty';
- if(starts(d,'FDLAB1'))return 'FDLAB1 training filesystem image (FAT-like), label "SATO-MBP-USR", sector size 512, boot signature 0x55AA';
+ if(isAPFS(d)){const F=parseAPFS(d);return `Apple File System (APFS), blocksize ${F.bs}, ${F.nb} blocks, volume "${F.vol.name}"`}
  const s=sniff(d);
  if(s){if(s.t==='JPEG')return 'JPEG image data, JFIF standard 1.01';if(s.t==='PDF')return `PDF document, version ${String.fromCharCode(...d.slice(5,8))}`;if(s.t==='PNG'){const p=pngParse(d);return p&&p.w?`PNG image data, ${p.w} x ${p.h}, ${p.bd}-bit/color ${CTN[p.ct]}, ${p.il?'interlaced':'non-interlaced'}`:'PNG image data'};if(s.t.startsWith('SQLite'))return 'SQLite 3.x database, last written using SQLite version 3043002';if(s.t.startsWith('ZIP'))return 'Zip archive data, at least v2.0 to extract, compression method=store';if(s.t.startsWith('Mach-O'))return 'Mach-O 64-bit x86_64 executable, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|PIE>';if(s.t.startsWith('Windows 実行'))return 'PE32 executable (GUI) Intel 80386, for MS Windows';if(s.t.startsWith('ELF'))return 'ELF executable';if(s.t==='GZIP')return 'gzip compressed data';if(s.t.startsWith('バイナリ plist'))return 'Apple binary property list';if(s.t==='icns')return 'Mac OS X icon';return s.t+' data'}
  if(!isText(d))return 'data';
@@ -1006,7 +1035,8 @@ function headTail(nm,a,io){let n=10,c=null;const files=[];
 function xxdFmt(d,s,e,base,c=16){const out=[];for(let o=s;o<e;o+=c){let h='',a='';for(let i=0;i<c;i++){const p=o+i;if(p<e){h+=d[p].toString(16).padStart(2,'0');a+=d[p]>=32&&d[p]<127?String.fromCharCode(d[p]):'.'}else h+='  ';if(i%2)h+=' '}
  out.push(`${(base+o).toString(16).padStart(8,'0')}: ${h} ${a}`)}return out.join('\n')+'\n'}
 function tskImg(nm,a){const f=getF(a||'');if(!a)return {e:`使い方: ${nm} イメージファイル …`};if(!f)return {e:`${nm}: ${a}: そのようなファイルはありません`};
- if(!starts(f.d,'FDLAB1'))return {e:`${nm}: ${a}: ファイルシステムの種類を判別できません(Cannot determine file system type)`};return {d:f.d}}
+ if(!isAPFS(f.d))return {e:`${nm}: ${a}: ファイルシステムの種類を判別できません(Cannot determine file system type)`};return {d:f.d}}
+const tskNs=(ns,env)=>{const t=Number(ns/1000000000n);return `${fmt(t*1000+tzOff(env)*3600e3,'UTC')}.${String(ns%1000000000n).padStart(9,'0')} (${tzName(env)})`};
 const tskT=(s,env)=>`${fmt(s*1000+tzOff(env)*3600e3,'UTC')} (${tzName(env)})`;
 function carveFrom(d,o,t){if(t==='jpg'){for(let i=o+3;i<d.length-1;i++)if(d[i]===0xFF&&d[i+1]===0xD9)return d.slice(o,i+2)}
  if(t==='pdf'){const f=enc.encode('%%EOF');for(let i=o;i<d.length;i++)if(f.every((v,k)=>d[i+k]===v))return d.slice(o,i+6)}
@@ -1121,7 +1151,8 @@ const CMD={
  取得      lsblk   dmesg   fdisk -l [デバイス]   blockdev --getro デバイス   mount
            dd if=/dev/sdb of=… bs=512 conv=noerror,sync status=progress
            dc3dd if=/dev/sdb hof=… hash=sha256 log=…
- TSK       fsstat イメージ    fls [-d] イメージ    istat イメージ 番号    icat イメージ 番号
+ TSK       fsstat イメージ    fls [-r] [-p] [-d] イメージ [ディレクトリの inode]
+           istat イメージ inode    icat イメージ inode
            sigfind [-b ブロックサイズ] 16進シグネチャ イメージ
  カービング dd if= of= bs= skip= count=    foremost [-t jpg,pdf] -i 入力 [-o 出力先]
  表示      open 画像ファイル
@@ -1200,50 +1231,68 @@ const CMD={
  file:(a,io)=>{const b=a.includes('-b'),fs=a.filter(x=>x!=='-b');if(!fs.length)return E('使い方: file ファイル…');
   return R(fs.map(n=>{const d=n==='-'?io.stdin:getF(n)?.d;const lab=b?'':`${n==='-'?'/dev/stdin':n}: `;if(!d)return `${lab}cannot open \`${n}' (No such file or directory)`;return lab+describe(d)}).join('\n')+'\n')},
  sha256sum:(a,io)=>hashCmd('SHA-256','sha256sum',a,io),sha1sum:(a,io)=>hashCmd('SHA-1','sha1sum',a,io),md5sum:(a,io)=>hashCmd('MD5','md5sum',a,io),
- fsstat:(a)=>{const r=tskImg('fsstat',a.find(x=>!x.startsWith('-')));if(r.e)return E(r.e);const d=r.d,dv=new DataView(d.buffer,d.byteOffset,d.byteLength);
-  const lab=String.fromCharCode(...d.slice(8,24)).replace(/\0.*$/,''),ss=dv.getUint16(24,true),tot=dv.getUint32(26,true),ds=dv.getUint16(30,true),dn=dv.getUint16(32,true),da=dv.getUint16(34,true);
+ fsstat:(a,io)=>{const r=tskImg('fsstat',a.find(x=>!x.startsWith('-')));if(r.e)return E(r.e);const F=parseAPFS(r.d),v=F.vol;
   return R(`FILE SYSTEM INFORMATION
 --------------------------------------------
-File System Type: FDLAB1 (教材用 FAT 風ファイルシステム)
-Volume Label (Boot Sector): ${lab}
-Boot Signature: 0x${h2(d[511])}${h2(d[510])}
+File System Type: APFS(教材用に簡略化)
+Container Superblock: block 0 (NXSB)   Volume Superblock: block ${v.vb} (APSB)
+Volume UUID: ${v.uuid}
+Volume Name: ${v.name}
+Volume Role: ${v.role===0x40?'Data':'0x'+v.role.toString(16)}
+Formatted by: ${v.by}
+Encrypted: ${v.flags&1?'No(FileVault 無効)':'Yes'}
+Case Sensitive: No
+Created: ${tskNs(v.created,io.env)}
+Changed: ${tskNs(v.changed,io.env)}
 
 CONTENT INFORMATION
 --------------------------------------------
-Sector Size: ${ss}
-Total Sector Range: 0 - ${tot-1}
-* Reserved: 0 - 0
-** Boot Sector: 0
-* Directory Area: ${ds} - ${ds+dn-1}  (32 bytes / entry, ${dn*ss/32} entries max)
-* Data Area: ${da} - ${tot-1}
+Block Size: ${F.bs}
+Number of Blocks: ${F.nb}  (0 - ${F.nb-1})
+Latest Transaction ID (xid): 0x${v.xid.toString(16)}
+File System Tree: block ${v.tree}(B ツリーのリーフノード、レコード ${F.cur.length} 件)
+Allocated Blocks: ${[...F.used].sort((x,y)=>x-y).join(' ')}
 
-DIRECTORY ENTRY LAYOUT (32 bytes)
-  0-7 name  8-10 ext  11 attr  12-13 start sector  14-17 size
-  18-21 created  22-25 written  26-29 accessed   (Unix 秒, little endian)
-  先頭バイトが 0xE5 のエントリは削除済み
+RECORD LAYOUT(教材用の固定長 128 バイト、リトルエンディアン)
+  0-7 inode 番号  8-15 親ディレクトリの inode  16-17 モード  18-19 名前の長さ  20-23 UID / GID
+  24-31 作成  32-39 内容の更新  40-47 属性の変更  48-55 アクセス(1970-01-01 からのナノ秒)
+  56-63 サイズ  64-71 開始ブロック  72-79 ブロック数  80- 名前(UTF-8)
+  ※ 実際の APFS はオブジェクトマップ(omap)を介してツリーを探し、レコードも可変長です
 `)},
- fls:(a,io)=>{const dOnly=a.includes('-d'),uOnly=a.includes('-u'),r=tskImg('fls',a.find(x=>!x.startsWith('-')));if(r.e)return E(r.e);
-  const l=parseDir(r.d).filter(e=>dOnly?e.del:uOnly?!e.del:true).map(e=>`r/r ${e.del?'* ':''}${e.i+1}:\t${e.tsk}`);return R(l.join('\n')+(l.length?'\n':''))},
- istat:(a,io)=>{const p=a.filter(x=>!x.startsWith('-'));const r=tskImg('istat',p[0]);if(r.e)return E(r.e);if(p[1]==null)return E('使い方: istat イメージ エントリ番号');
-  const e=parseDir(r.d)[num(p[1])-1];if(!e)return E(`istat: エントリ ${p[1]} は存在しません`);const env=io.env,n=Math.ceil(e.size/SS);
-  return R(`Directory Entry: ${e.i+1}
-${e.del?'Not Allocated':'Allocated'}
-File Attributes: File, Archive
+ fls:(a,io)=>{const dOnly=a.includes('-d'),uOnly=a.includes('-u'),rec=a.some(x=>/^-[a-z]*r/.test(x)),full=a.some(x=>/^-[a-z]*p/.test(x)),p=a.filter(x=>!x.startsWith('-'));const r=tskImg('fls',p[0]);if(r.e)return E(r.e);
+  const F=parseAPFS(r.d),ty=x=>x.dir?'d/d':'r/r';
+  if(dOnly){const l=F.old.map(x=>`${ty(x)} * ${x.id}:\t${x.path}`);return R(l.length?l.join('\n')+'\n':'')}
+  const start=p[1]!=null?num(p[1]):2,d=F.byId[start];if(!d||!d.dir||d.del)return E(`fls: inode ${p[1]} はディレクトリではありません`);
+  const out=[],walk=(pid,dep)=>{for(const x of F.cur.filter(x=>x.p===pid).sort((x,y)=>x.name.localeCompare(y.name))){out.push(`${full?'':'+'.repeat(dep)+(dep?' ':'')}${ty(x)} ${x.id}:\t${full?x.path:x.name}`);if(rec&&x.dir)walk(x.id,dep+1)}};
+  walk(start,0);if(!uOnly&&rec&&start===2)for(const x of F.old)out.push(`${ty(x)} * ${x.id}:\t${x.path}`);return R(out.join('\n')+(out.length?'\n':''))},
+ istat:(a,io)=>{const p=a.filter(x=>!x.startsWith('-'));const r=tskImg('istat',p[0]);if(r.e)return E(r.e);if(p[1]==null)return E('使い方: istat イメージ inode番号');
+  const F=parseAPFS(r.d),e=F.byId[num(p[1])];if(!e)return E(`istat: inode ${p[1]} は見つかりません(fls -r で番号を確認しましょう)`);const env=io.env;
+  const mode=(e.dir?'d':'-')+[6,3,0].map(s=>{const v=e.mode>>s&7;return (v&4?'r':'-')+(v&2?'w':'-')+(v&1?'x':'-')}).join('');
+  return R(`INODE INFORMATION
+--------------------------------------------
+Inode: ${e.id}
+${e.del?`Not Allocated(現在のツリーにはレコードがありません。未割り当てのブロック ${e.node} に残った古いツリーノード xid 0x${e.xid.toString(16)} から読み出しました)`:`Allocated(ツリー: block ${e.node}、xid 0x${e.xid.toString(16)})`}
+Parent Inode: ${e.p}
+Name: ${e.name}
+Path: /${e.path}
+Type: ${e.dir?'Directory':'Regular File'}
+Mode: ${mode}
+Owner ID: ${e.uid}  Group ID: ${e.gid}
 Size: ${e.size}
-Name: ${e.tsk}
 
-Directory Entry Times:
-Written:\t${tskT(e.m,env)}
-Accessed:\t${tskT(e.a,env)}
-Created:\t${tskT(e.c,env)}
-
-Sectors:
-${Array.from({length:n},(_,i)=>e.s+i).join(' ')}
-`)},
- icat:(a,io)=>{const p=a.filter(x=>!x.startsWith('-'));const r=tskImg('icat',p[0]);if(r.e)return E(r.e);if(p[1]==null)return E('使い方: icat イメージ エントリ番号');
-  const e=parseDir(r.d)[num(p[1])-1];if(!e)return E(`icat: エントリ ${p[1]} は存在しません`);return R(r.d.slice(e.s*SS,e.s*SS+e.size))},
+Times:
+Created:\t\t${tskNs(e.ns[0],env)}
+Content Modified:\t${tskNs(e.ns[1],env)}
+Attributes Modified:\t${tskNs(e.ns[2],env)}
+Accessed:\t\t${tskNs(e.ns[3],env)}
+${e.dir?'':`
+Extents:
+  論理オフセット 0 → 物理ブロック ${e.s}${e.nb>1?' - '+(e.s+e.nb-1):''}(${e.nb} ブロック、バイトオフセット ${e.s*F.bs})${e.del&&!F.used.has(e.s)?'  ※ 未割り当て':''}
+`}`)},
+ icat:(a,io)=>{const p=a.filter(x=>!x.startsWith('-'));const r=tskImg('icat',p[0]);if(r.e)return E(r.e);if(p[1]==null)return E('使い方: icat イメージ inode番号');
+  const F=parseAPFS(r.d),e=F.byId[num(p[1])];if(!e)return E(`icat: inode ${p[1]} は見つかりません(fls -r で番号を確認しましょう)`);if(e.dir)return E(`icat: inode ${p[1]} はディレクトリです`);return R(r.d.slice(e.s*F.bs,e.s*F.bs+e.size))},
  sigfind:(a)=>{let bs=512,off=0;const r=[];for(let i=0;i<a.length;i++){const x=a[i];if(x==='-b')bs=num(a[++i]);else if(x==='-o')off=num(a[++i]);else if(x==='-t')i++;else r.push(x)}
-  const [hexs,fn]=r;if(!hexs||!fn)return E('使い方: sigfind [-b ブロックサイズ] [-o オフセット] 16進シグネチャ ファイル\n例: sigfind -b 512 FFD8FF evidence_A.img');
+  const [hexs,fn]=r;if(!hexs||!fn)return E('使い方: sigfind [-b ブロックサイズ] [-o オフセット] 16進シグネチャ ファイル\n例: sigfind -b 4096 FFD8FF evidence_A.img');
   if(!/^([0-9a-f]{2})+$/i.test(hexs))return E('sigfind: シグネチャは16進で指定します(例: FFD8FF)');if(!(bs>0))return E('sigfind: ブロックサイズが不正です');
   const f=getF(fn);if(!f)return E(`sigfind: ${fn}: そのようなファイルはありません`);const sig=hexs.match(/../g).map(h=>parseInt(h,16)),d=f.d;
   let o=`Block size: ${bs}  Offset: ${off}  Signature: ${hexs.toUpperCase()}\n`,prev=null,c=0;
@@ -1313,7 +1362,7 @@ ${Array.from({length:n},(_,i)=>e.s+i).join(' ')}
   const d=f.d,found=[];for(const ty of types){const h=HD[ty];if(!h)return E(`foremost: 未対応の形式 ${ty}(jpg, pdf, png に対応)`);for(let o=0;o<d.length;o++)if(h.every((v,i)=>d[o+i]===v)){const c=carveFrom(d,o,ty);if(c){const n=`${od}/${ty}/${String(Math.floor(o/SS)).padStart(8,'0')}.${ty}`;put(n,c);found.push({n,o,l:c.length,ty})}}}
   const audit=`Foremost version 1.5.7 (lab)\nInput file: ${inp}\nOutput directory: ${od}\n\nFile\tSize\tOffset\n`+found.map((x,i)=>`${i}: ${x.n.split('/').pop()}\t${x.l} B\t${x.o}`).join('\n')+`\n\n${found.length} FILES EXTRACTED\n`;
   put(od+'/audit.txt',audit);
-  return R(`Processing: ${inp}\n|${'*'.repeat(found.length)}|\n`+found.map(x=>`  ${x.n}  (オフセット ${x.o} / セクタ ${Math.floor(x.o/SS)}、${x.l} バイト)`).join('\n')+`\n${found.length} 件を抽出しました。詳細は ${od}/audit.txt\n`)},
+  return R(`Processing: ${inp}\n|${'*'.repeat(found.length)}|\n`+found.map(x=>`  ${x.n}  (オフセット ${x.o} / ブロック ${x.o/BS}、${x.l} バイト)`).join('\n')+`\n${found.length} 件を抽出しました。詳細は ${od}/audit.txt\n`)},
  open:(a)=>{const n=a[0];if(!n)return E('使い方: open 画像ファイル');const f=getF(n);if(!f)return E(`open: ${n}: そのようなファイルはありません`);
   const s=sniff(f.d);if(s&&['JPEG','PNG','GIF'].includes(s.t)){const url=URL.createObjectURL(new Blob([f.d],{type:'image/'+s.t.toLowerCase()}));return {html:`<img class="carved" src="${url}" alt="${esc(n)}">`,out:`[画像ビューア] ${n}  ${describe(f.d)}\n`}}
   return E(`open: ${n} は画像として開けません(${describe(f.d)})`)},
@@ -1372,8 +1421,8 @@ const BANNER={
  acquire:'ミッション1 イメージ取得。押収した Mac のディスクがライトブロッカー経由で接続されています。まずはどのデバイスが証拠ディスクかを確かめましょう。',
  hash:'ミッション2 証拠保全。コピーA と B のどちらが取得時と同じかをハッシュ値で確かめます。',
  files:'ミッション3 ファイル解析。The Sleuth Kit 風のコマンドでイメージ内のファイルを調べます。',
- deleted:'ミッション4 削除ファイル。fls の * 印が削除済みエントリです。',
- carving:'ミッション5 カービング。エントリの無いデータをシグネチャから探して切り出します。',
+ deleted:'ミッション4 削除ファイル。fls の * 印が削除済みファイルです。APFS では古いツリーノードから見つけます。',
+ carving:'ミッション5 カービング。どのファイルにも割り当てられていないデータをシグネチャから探して切り出します。',
  timeline:'ミッション6 統合ログ。unifiedlog.txt の時刻は UTC(+0000)です。',
  browser:'ミッション7 ブラウザ履歴。History.db は Safari の SQLite データベースです。',
  memory:'ミッション8 メモリ解析。memory.raw は電源を切る前に取得したメモリイメージです。vol -f memory.raw banners.Banners から始めましょう。',
@@ -1413,11 +1462,11 @@ async function runLine(k,line){const T=tget(k);tw(k,`<div class="c">${PROMPT} ${
 const CLUE=/203\.0\.113\.45|update-cdn-sync|syncagent/i;
 async function checkBranch(k,line,evs){if(st.branch)return;
  if(!evs.some(x=>CLUE.test(outS(x))))return;
- const aimed=/203\.0\.113|syncag|update-cdn|gate|http|cfnetwork|connection/i.test(line)||evs.some(x=>x.plug&&x.plug!=='banners')||evs.some(x=>['icat','istat'].includes(x.name)&&x.args.includes('5'))||evs.some(x=>['strings','xxd','grep'].includes(x.name)&&x.args.some(a=>{const f=VFS[pth(a)];return f&&!f.orig&&MACHO(f.d)}));
+ const aimed=/203\.0\.113|syncag|update-cdn|gate|http|cfnetwork|connection/i.test(line)||evs.some(x=>x.plug&&x.plug!=='banners')||evs.some(x=>['icat','istat'].includes(x.name)&&x.args.includes('132'))||evs.some(x=>['strings','xxd','grep'].includes(x.name)&&x.args.some(a=>{const f=VFS[pth(a)];return f&&!f.orig&&MACHO(f.d)}));
  if(!aimed)return;
  st.branch=1;save();await addBranch();
  tw(k,`<div class="k">━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-[新たな手がかり] 外部の 203.0.113.45 への定期的な通信と、その発生源とみられる実行ファイル syncagentd(ディスク上の SYNCAGTD)を見つけました。
+[新たな手がかり] 外部の 203.0.113.45 への定期的な通信と、その発生源とみられる実行ファイル syncagentd(inode 132)を見つけました。
 情報持ち出しとは別に、この Mac がマルウェアに感染している可能性があります。
 CSIRT は sato のメールボックス、EDR の Endpoint Security ログ、QuarantineEventsV2、LaunchAgent、ネットワークセンサー(Zeek)のログを追加で収集し、/case に置きました(cat collection.txt)。
 メニューに「分岐:マルウェア調査」が追加されました。
@@ -1451,7 +1500,7 @@ function hexViewer(id,u,opt={}){HV[id]={u,off:opt.off||0,base:opt.base||0,marks:
  <input id="hvj-${id}" class="mono" placeholder="オフセット(16進)" style="width:170px" aria-label="オフセットへ移動"><button data-hj>移動</button><span class="small" data-hi></span></div><div class="hex" data-hb></div></div>`}
 function drawHV(id){const v=HV[id],el=document.querySelector(`[data-hv="${id}"]`);if(!v||!el)return;
  el.querySelector('[data-hb]').innerHTML=hexRows(v.u,v.base,v.off,v.page,v.marks);
- el.querySelector('[data-hi]').textContent=`0x${hx(v.base+v.off)}〜 / 全 ${v.u.length.toLocaleString()} バイト`+(v.u===IMG?` / セクタ ${Math.floor(v.off/SS)}:${owner(v.off)}`:'')}
+ el.querySelector('[data-hi]').textContent=`0x${hx(v.base+v.off)}〜 / 全 ${v.u.length.toLocaleString()} バイト`+(v.u===IMG?` / セクタ ${Math.floor(v.off/SS)}・${owner(v.off)}`:'')}
 
 /* ========= 画面 ========= */
 const N=()=>Object.keys(st.solved).length;
@@ -1488,17 +1537,17 @@ G.c2=()=>{const m={};for(const l of ZEEK.conn.split('\n')){if(!l||l[0]==='#')con
  return `<p>conn.log の宛先 IP ごとの接続回数です。</p><div class="bars">${L.map(([ip,n])=>`<div><span>${esc(ip)}</span><i class="${ip===C2IP?'hot':''}" style="width:${n/mx*100}%"></i><span>${n}</span></div>`).join('')}</div><p class="small" style="margin-top:10px">最多の 10.20.0.10 は社内 DNS サーバー。外部宛てで突出しているのが 203.0.113.45 です。</p>`};
 G.hash=()=>`<div class="grid"><div class="panel"><h3 style="margin-top:0">証拠保全記録</h3><p class="small">取得時 SHA-256</p><div class="hash">${hashes.rec}</div></div>
  <div class="panel">${['A','B'].map(x=>`<div class="row"><b>コピー${x}</b><button data-hash="${x}" class="sm">SHA-256 を計算</button><span id="m-${x}"></span></div><div class="hash" id="h-${x}" style="margin:8px 0 14px">${hashes[x]||'未計算'}</div>`).join('')}</div></div>`;
-G.files=()=>`<div class="scroll"><table class="stack"><thead><tr><th>#</th><th>ファイル名</th><th>状態</th><th>開始セクタ</th><th>サイズ</th><th>作成 (JST)</th><th>更新 (JST)</th><th>アクセス (JST)</th></tr></thead><tbody>
-${DIR.map(e=>`<tr class="click" data-f="${e.i}" tabindex="0"><td class="mono">${e.i+1}</td><td class="mono ${e.del?'del':''}">${esc(e.name)}</td><td>${e.del?'<span class="tag r">削除</span>':'<span class="tag">使用中</span>'}</td><td class="mono">${e.s}</td><td class="mono">${e.size}</td><td class="mono">${jst(e.c)}</td><td class="mono">${jst(e.m)}</td><td class="mono">${jst(e.a)}</td></tr>`).join('')}
-</tbody></table></div><div id="fdet" class="panel" style="margin-top:16px"><p class="small" style="margin:0">行を選ぶと生のディレクトリエントリと中身を16進表示します。</p></div>`;
-function fileDetail(e){const d=IMG.slice(e.s*SS,e.s*SS+e.size),sg=sniff(d),match=sg?sg.x.includes(e.ext):null;
+G.files=()=>`<p>ファイルシステムツリー(ブロック ${FS.vol.tree})のレコードのうち、ファイルを並べたものです。削除済みは未割り当てブロック ${OLD_B} の古いノードから見つかったものです。</p><div class="scroll"><table class="stack"><thead><tr><th>inode</th><th>パス</th><th>状態</th><th>開始ブロック</th><th>サイズ</th><th>作成 (JST)</th><th>更新 (JST)</th><th>アクセス (JST)</th></tr></thead><tbody>
+${DIR.map(e=>`<tr class="click" data-f="${e.i}" tabindex="0"><td class="mono">${e.id}</td><td class="mono ${e.del?'del':''}" style="overflow-wrap:anywhere">${esc(e.path)}</td><td>${e.del?'<span class="tag r">削除</span>':'<span class="tag">使用中</span>'}</td><td class="mono">${e.s}</td><td class="mono">${e.size}</td><td class="mono">${jst(e.c)}</td><td class="mono">${jst(e.m)}</td><td class="mono">${jst(e.a)}</td></tr>`).join('')}
+</tbody></table></div><div id="fdet" class="panel" style="margin-top:16px"><p class="small" style="margin:0">行を選ぶと、ツリーの生レコード(128 バイト)と中身を16進表示します。</p></div>`;
+function fileDetail(e){const d=IMG.slice(e.s*BS,e.s*BS+e.size),sg=sniff(d),match=sg?sg.x.includes(e.ext):null;
  const xn=e.ext?'.'+esc(e.ext):'なし';const verdict=sg?(match?`<span class="tag t">一致</span> 拡張子 ${xn} と中身(${esc(sg.t)})は一致`:`<span class="tag r">不一致</span> 拡張子は ${xn} だが中身は <b>${esc(sg.t)}</b>`):(isText(d)?'<span class="tag">テキスト</span> シグネチャなし':'<span class="tag y">不明</span>');
- return `<h3 style="margin-top:0" class="mono">${esc(e.name)}</h3><p>${verdict}</p>
- <p class="small">ディレクトリエントリ(0x${hx(e.o)}):<span class="warn">名前</span> / <span class="ok">開始セクタ</span> / <span style="color:#9aa8ff">サイズ</span> / <span style="color:#ff8a75">作成・更新・アクセス</span>${e.del?' — 先頭が <b class="del">E5</b>=削除済み':''}</p>
- <div class="hex">${hexRows(e.raw,e.o,0,32,[{s:0,e:11,c:''},{s:12,e:14,c:'t'},{s:14,e:18,c:'b'},{s:18,e:30,c:'r'}])}</div>
- <p class="small" style="margin-top:14px">データ本体(セクタ ${e.s})</p>${hexViewer('f'+e.i,d,{base:e.s*SS,marks:sg?[{s:sg.at,e:sg.at+sg.b.length,c:''}]:[]})}`}
-G.deleted=()=>{const e=DIR.find(x=>x.del);return `<p>削除済みエントリ <b class="mono del">${esc(e.name)}</b> は開始セクタ ${e.s}(0x${hx(e.s*SS)})、${e.size} バイト。下はその位置の生データです。</p>${hexViewer('del',IMG,{off:e.s*SS,marks:[{s:e.s*SS,e:e.s*SS+e.size,c:'t'}]})}`};
-G.carving=()=>`<p>ディスク全体の16進表示です。セクタ10(0x1400)の先頭に <span class="warn">FF D8 FF</span> があり、どのエントリにも属していません。</p>${hexViewer('cv',IMG,{off:10*SS,marks:[{s:10*SS,e:10*SS+3,c:''}]})}`;
+ return `<h3 style="margin-top:0" class="mono">${esc(e.path)}</h3><p>${verdict}</p>
+ <p class="small">ツリーのレコード(ブロック ${e.node}、オフセット 0x${hx(e.o)}${e.del?'、<b class="del">古いノード</b>':''}):<span class="warn">inode と親</span> / <span style="color:#ff8a75">作成・更新・変更・アクセス(ナノ秒)</span> / <span style="color:#9aa8ff">サイズ</span> / <span class="ok">開始ブロックとブロック数</span> / 名前</p>
+ <div class="hex">${hexRows(e.raw,e.o,0,128,[{s:0,e:16,c:''},{s:24,e:56,c:'r'},{s:56,e:64,c:'b'},{s:64,e:80,c:'t'}])}</div>
+ <p class="small" style="margin-top:14px">データ本体(ブロック ${e.s}、バイトオフセット ${e.s*BS})</p>${hexViewer('f'+e.i,d,{base:e.s*BS,marks:sg?[{s:sg.at,e:sg.at+sg.b.length,c:''}]:[]})}`}
+G.deleted=()=>{const e=DIR.find(x=>x.del);return `<p>現在のツリー(ブロック ${FS.vol.tree}、xid 0x${XID.toString(16)})には <b class="mono del">${esc(e.path)}</b> のレコードがありませんが、コピーオンライトで書き換えられる前の古いノード(ブロック ${OLD_B}、xid 0x${XID_OLD.toString(16)})に残っていました。データはブロック ${e.s}(0x${hx(e.s*BS)})、${e.size} バイトです。下は古いノードの先頭で、赤はオブジェクトヘッダの xid(オフセット 0x10)です。</p>${hexViewer('del',IMG,{off:OLD_B*BS,marks:[{s:OLD_B*BS+16,e:OLD_B*BS+24,c:'r'},{s:e.o,e:e.o+128,c:'t'}]})}`};
+G.carving=()=>`<p>ディスク全体の16進表示です。ブロック ${JPG_B}(0x${hx(JPG_B*BS)})の先頭に <span class="warn">FF D8 FF</span> があり、どのファイルにも割り当てられていません。</p>${hexViewer('cv',IMG,{off:JPG_B*BS,marks:[{s:JPG_B*BS,e:JPG_B*BS+3,c:''}]})}`;
 G.timeline=()=>`<div class="row chips" id="chips">${['all',...Object.keys(EVNAME)].map(k=>`<button data-ev="${k}" aria-pressed="${k==='all'}">${k==='all'?'すべて':EVNAME[k]}</button>`).join('')}</div>
 <div class="row" style="margin-top:10px"><input id="evq" placeholder="キーワード検索" style="flex:1 1 260px" aria-label="ログ検索"><label class="row" style="gap:6px"><input type="checkbox" id="tzj" style="min-height:auto;width:20px;height:20px"> 日本時間で表示</label></div>
 <div class="scroll" style="margin-top:12px"><table class="stack"><thead><tr><th>時刻</th><th>種別</th><th>プロセス</th><th>内容</th></tr></thead><tbody id="evb"></tbody></table></div>`;
@@ -1558,7 +1607,7 @@ function page(k){const m=MS.find(x=>x.k===k),i=MS.filter(x=>x.c===m.c).indexOf(m
  if(m.c==='b'&&!st.branch)return `<h2>まだ見つかっていない分岐です</h2><p>情報持ち出しの調査を進める中で、ある手がかりを見つけると、この調査が始まります。</p><p><a href="#acquire">最初の演習に戻る</a></p>`;
  if(k==='tools')return `<h2>フリー端末</h2><p class="why">この事件の証拠ファイル(分岐で追加されたものを含む)を自由に調べたり、手元のファイルを読み込んでコマンドを試したりできます。ファイルはブラウザ内だけで扱われ、どこにも送信されません。</p>
  <div class="tg">${termHTML('tools')}<aside class="panel"><h3 style="margin-top:0">ファイルを持ち込む</h3><label class="drop" id="drop" for="fin">ドロップ、または押して選択<input type="file" id="fin" multiple style="display:none"></label><p class="small" id="upmsg">読み込んだファイルは /case に置かれ、<code>file</code>、<code>sha256sum</code>、<code>xxd</code>、<code>strings</code> などで調べられます。</p></aside></div>
- <h3>コマンド早見表</h3><div class="cheat">${[['ls -l','ファイル一覧とサイズ'],['file X','中身から形式を判定'],['xxd -l 64 X','先頭64バイトを16進表示'],['xxd -s 0x1400 -l 32 X','オフセット指定で表示'],['strings -n 8 X','8文字以上の文字列を抽出'],['sha256sum X','ハッシュ値を計算'],['fls -d IMG','削除済みエントリ一覧'],['icat IMG N > out','エントリNを取り出して保存'],['sigfind -b 512 FFD8FF IMG','JPEG ヘッダのセクタ検索'],['vol -f memory.raw mac.pstree','プロセスの親子関係'],['zsteg X.png','LSB などの埋め込みを検出'],['xattr -l X','拡張属性(xattr)を一覧'],['vol -f memory.raw mac.netstat','ネットワーク接続'],['plutil -p X.plist','plist を整形表示'],['dd if=IMG of=out bs=512 skip=S count=C','セクタ範囲の切り出し'],['foremost -t jpg -i IMG -o out','自動カービング'],['grep -i usb unifiedlog.txt','大文字小文字を無視して検索'],['cut -d" " -f1,2 unifiedlog.txt','列を抜き出す'],['TZ=Asia/Tokyo date -d @1795179912','Unix秒を日本時間に'],['lsblk','ディスクと RO フラグを一覧'],['dc3dd if=/dev/sdb hof=x.img hash=sha256','ハッシュ付きでイメージ取得'],['sqlite3 -header DB "SELECT … JOIN …"','SQL で履歴を検索・結合'],['date -d @$((T+978307200))','Mac 絶対時刻を変換(T は秒)'],['sha256sum -c manifest.sha256','ハッシュ一覧で一括検証'],['emldump.py -s 3 -d mail.eml > a.zip','添付ファイルの取り出し'],['unzip -l a.zip','ZIP の中身を一覧'],['base64 -d','Base64 の復号'],['grep -v "^#" conn.log | cut -f5 | sort | uniq -c | sort -rn','宛先ごとの接続回数']].map(([c,d])=>`<div><code>${esc(c)}</code><br><span class="small">${d}</span></div>`).join('')}</div>`;
+ <h3>コマンド早見表</h3><div class="cheat">${[['ls -l','ファイル一覧とサイズ'],['file X','中身から形式を判定'],['xxd -l 64 X','先頭64バイトを16進表示'],['xxd -s 0x20 -l 4 X','オフセット指定で表示(NXSB など)'],['strings -n 8 X','8文字以上の文字列を抽出'],['sha256sum X','ハッシュ値を計算'],['fls -r IMG','ディレクトリを再帰的に一覧'],['fls -d IMG','削除済みファイルの一覧'],['icat IMG N > out','inode N を取り出して保存'],['sigfind -b 4096 FFD8FF IMG','JPEG ヘッダのブロック検索'],['vol -f memory.raw mac.pstree','プロセスの親子関係'],['zsteg X.png','LSB などの埋め込みを検出'],['xattr -l X','拡張属性(xattr)を一覧'],['vol -f memory.raw mac.netstat','ネットワーク接続'],['plutil -p X.plist','plist を整形表示'],['dd if=IMG of=out bs=4096 skip=S count=C','ブロック範囲の切り出し'],['foremost -t jpg -i IMG -o out','自動カービング'],['grep -i usb unifiedlog.txt','大文字小文字を無視して検索'],['cut -d" " -f1,2 unifiedlog.txt','列を抜き出す'],['TZ=Asia/Tokyo date -d @1795179912','Unix秒を日本時間に'],['lsblk','ディスクと RO フラグを一覧'],['dc3dd if=/dev/sdb hof=x.img hash=sha256','ハッシュ付きでイメージ取得'],['sqlite3 -header DB "SELECT … JOIN …"','SQL で履歴を検索・結合'],['date -d @$((T+978307200))','Mac 絶対時刻を変換(T は秒)'],['sha256sum -c manifest.sha256','ハッシュ一覧で一括検証'],['emldump.py -s 3 -d mail.eml > a.zip','添付ファイルの取り出し'],['unzip -l a.zip','ZIP の中身を一覧'],['base64 -d','Base64 の復号'],['grep -v "^#" conn.log | cut -f5 | sort | uniq -c | sort -rn','宛先ごとの接続回数']].map(([c,d])=>`<div><code>${esc(c)}</code><br><span class="small">${d}</span></div>`).join('')}</div>`;
  return `<h2>${m.c==='b'?'B':''}${i+1}. ${m.T}</h2><p class="why">${m.why}</p>
  <div class="tg">${termHTML(k)}<aside class="panel" id="steps-${k}">${stepsHTML(k)}</aside></div>
  <div id="qs-${k}">${qHTML(k)}</div>
